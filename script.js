@@ -18,13 +18,30 @@ let currentServerId = null;
 let currentDMUserId = null;
 let currentVoiceChannel = null;
 // Initialize
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     token = localStorage.getItem('token');
     const userStr = localStorage.getItem('currentUser');
     
     if (!token || !userStr) {
-        window.location.replace('login.html');
-        return;
+        try {
+            const resp = await fetch('/api/anonymous', { method: 'POST' });
+            if (resp.ok) {
+                const data = await resp.json();
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                token = data.token;
+                currentUser = data.user;
+                initializeApp();
+                return;
+            } else {
+                window.location.replace('login.html');
+                return;
+            }
+        } catch (err) {
+            console.error('Anonymous login failed:', err);
+            window.location.replace('login.html');
+            return;
+        }
     }
     
     try {
@@ -34,6 +51,20 @@ document.addEventListener('DOMContentLoaded', () => {
         console.error('Error parsing user data:', e);
         localStorage.removeItem('token');
         localStorage.removeItem('currentUser');
+        try {
+            const resp = await fetch('/api/anonymous', { method: 'POST' });
+            if (resp.ok) {
+                const data = await resp.json();
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('currentUser', JSON.stringify(data.user));
+                token = data.token;
+                currentUser = data.user;
+                initializeApp();
+                return;
+            }
+        } catch (err) {
+            console.error('Anonymous login failed:', err);
+        }
         window.location.replace('login.html');
     }
 });

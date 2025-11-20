@@ -168,6 +168,43 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
+// Anonymous guest login
+app.post('/api/anonymous', async (req, res) => {
+    try {
+        let attempt = 0;
+        while (attempt < 3) {
+            const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+            const username = `Guest-${suffix}`;
+            const email = `guest_${Date.now()}_${Math.random().toString(36).slice(2,6)}@anon.local`;
+            const randomPassword = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+            const hashedPassword = await bcrypt.hash(randomPassword, 10);
+            try {
+                const user = await userDB.create(username, email, hashedPassword);
+                const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+                return res.json({
+                    token,
+                    user: {
+                        id: user.id,
+                        username: user.username,
+                        email: user.email,
+                        avatar: username.charAt(0).toUpperCase()
+                    }
+                });
+            } catch (e) {
+                // Likely unique constraint; retry with new values
+                attempt++;
+                if (attempt >= 3) {
+                    console.error('Anonymous create user error:', e);
+                    return res.status(500).json({ error: 'Failed to create anonymous user' });
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Anonymous login error:', error);
+        res.status(500).json({ error: 'Anonymous login failed' });
+    }
+});
+
 // Get user profile
 app.get('/api/user/profile', authenticateToken, async (req, res) => {
     try {
